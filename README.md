@@ -1,0 +1,143 @@
+# Drachenwald Kingdom Web setup
+
+This repo contains configuration used to deploy and serve websites for
+Drachenwald.
+
+Each individual website has its own repository, including a Github Actions
+workflow that build the website and packages it as a Docker image containing
+a web server.
+
+This repo contains a `docker-compose.yml` which runs each of the websites from
+their most recent image, and a reverse proxy which provides HTTPS termination
+and routes the requests to the correct container.
+
+It also contains an `nginx.conf` which configures the reverse proxy.
+
+## When you update this repo
+
+This repo does not use GitHub Actions. Changes must be manually deployed to
+the server.
+
+If you need to make a change to these files (for example, to add a new
+website) first commit the changes to this repo. Then on the server:
+
+```bash
+sudo su dwdocker
+cd ~/dw-docker
+git pull
+cd compose
+docker compose down
+docker compose up -d
+```
+
+This will update the local copies of the files and restart the containers.
+
+## Automatic updates on rebuild
+
+The `dwdocker` user has password disabled, but it is configured to allow SSH
+connections using a specific private key.
+
+This private key is configured in the environmental secrets of the
+[drachenwald/drachenwald](https://github.com/drachenwald/drachenwald) repo,
+that deploys the main Drachenwald website.
+
+The final step of that repo's GitHub Actions workflow connects to the server
+over SSH. The `dwdocker` account is configured to immediately kick off a
+`docker compose up -d`, which refreshes the docker containers, and then
+disconnect the SSH session. The public key and compose command are configured
+on the server in `/home/dwdocker/.ssh/authorized_keys`.
+
+## Adding a new website
+
+### Step 1: Generating the docker image
+
+To add a new website to the server, first the website needs to be packaged as
+as Docker image, including a lightweight web server.
+
+Generate the HTML as per a normal build, then choose a web server
+that already has a suitable Docker container (such as `nginx`). In the
+`Dockerfile`, `COPY` the built HTML into the container at the document root.
+
+Use the GitHub Actions workflow to build and publish the Docker image to
+GitHub Packages, using [GitHub's
+instructions](https://docs.github.com/en/actions/tutorials/publish-packages/publish-docker-images).
+Alternatively, [this commit shows an example of how to edit an existing
+GitHub Actions workflow](https://github.com/drachenwald/ceremonies/commit/e38ba762ac572a16f1c6ad1aa79d98a12b8daca1#diff-7829468e86c1cc5d5133195b5cb48e1ff6c75e3e9203777f6b2e379d9e4882b3) to build the image from a suitable
+Dockerfile.
+
+The first time you successfully publish an image to Github Packages, you'll
+need to make it public. In your repo, go to `Packages` (in the right sidebar),
+select the package, select `Package Settings` (right sidebar), scroll down and
+choose `Change package visibility`. Set visibility to **public.** This should
+only need to be done once per repo.
+
+Check that you can download and run the package from another machine using
+`docker run`.
+
+### Step 2: Running the new container
+
+When you make changes to the `nginx.conf` or `docker-compose.yml` files, don't
+change them in-place on the server. Instead, `git clone` this repo elsewhere,
+make the changes, and push them to GitHub, before following the instructions
+above in [When you update this repo](#when-you-update-this-repo).
+
+To add a website to the reverse proxy, add a new section to
+[compose/docker-compose.yml](compose/docker-compose.yml) under the `services:` section. Substitute the values
+in ALL CAPS with the values for the new website.
+
+```yaml
+  SHORTNAME:
+    image: ghcr.io/drachenwald/REPO_NAME:main
+    pull_policy: always
+    restart: always
+```
+
+This will cause `docker compose` to run the new container. We also need to
+configure the reverse proxy to serve the new site.
+
+### Step 3: Adding it to the reverse proxy
+
+Edit [proxy-conf/nginx.conf](proxy-conf/nginx.conf). Near the bottom,
+within the `http {}` section, add a new `server {}` section, again
+substituting the values in ALL CAPS.
+
+
+```nginx
+    server {
+        listen       443 ssl;
+        listen  [::]:443 ssl;
+        server_name  SHORTNAME.drachenwald.org;
+
+        location / {
+            proxy_pass http://SHORTNAME:80;
+        }
+    }
+```
+
+Follow the instructions to update the server configuration
+under [When you update this repo](#when-you-update-this-repo).
+
+### Step 4: Add to DNS
+
+In the Cloudflare DNS panel, add a new entry for **SHORTNAME** as a CNAME to
+the VPS server name. Make sure that proxying is toggled on; the site will not
+work if proxying is off (for reasons explained in the section on TLS.)
+
+## Cloudflare and SSL/TLS
+
+All requests to the web server must be proxied through Cloudflare.
+
+We don't have public TLS certificates on the server. Instead, there is a
+long-lived [Cloudflare Origin CA](https://developers.cloudflare.com/ssl/origin-configuration/origin-ca/)
+certificate that secures the connection between Cloudflare and our server.
+It's only useful for that one purpose; it's not accepted by regular browsers.
+The cert has a lifetime of 15 years.
+
+Furthermore, the proxy is also configured to only accept connections from
+Cloudflare. This is enforced by means of
+[Authenticated Origin Pulls](https://developers.cloudflare.com/ssl/origin-configuration/authenticated-origin-pull/).
+If a browser tries to connect to the proxy directly, without presenting
+Cloudflare's certificate, the request will be refused.
+
+The relevant certs are located on the server in
+`/usr/local/etc/nginx-proxy/certs` and mounted into the proxy's container.
