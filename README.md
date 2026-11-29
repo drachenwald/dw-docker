@@ -141,3 +141,14 @@ Cloudflare's certificate, the request will be refused.
 
 The relevant certs are located on the server in
 `/usr/local/etc/nginx-proxy/certs` and mounted into the proxy's container.
+
+## Sites
+
+|Shortname  |URL                                |Repo               |
+|-----------|-----------------------------------|-------------------|
+|proxy      |All                                |[drachenwald/dw-docker](https://github.com/drachenwald/dw-docker/)|
+|drachenwald|https://drachenwald.org/           |[drachwnwald/drachenwald](https://github.com/drachenwald/drachenwald/)|
+|staging    |https://staging.drachenwald.org/   |[drachwnwald/drachenwald](https://github.com/drachenwald/drachenwald/) (`staging` branch)|
+|ceremonies |https://ceremonies.drachenwald.org/|[drachenwald/ceremonies](https://github.com/drachenwald/ceremonies)|
+|forms      |https://forms.drachenwald.org/     |[drachenwald/forms](https://github.com/drachenwald/forms)|
+|scripts    |https://scripts.drachenwald.org/   |[drachenwald/dw-scripts](https://github.com/drachenwald/dw-scripts)|
