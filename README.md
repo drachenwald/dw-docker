@@ -152,3 +152,23 @@ The relevant certs are located on the server in
 |ceremonies |https://ceremonies.drachenwald.org/|[drachenwald/ceremonies](https://github.com/drachenwald/ceremonies)|
 |forms      |https://forms.drachenwald.org/     |[drachenwald/forms](https://github.com/drachenwald/forms)|
 |scripts    |https://scripts.drachenwald.org/   |[drachenwald/dw-scripts](https://github.com/drachenwald/dw-scripts)|
+
+## Viewing logs
+
+To follow the logs from all containers:
+
+```bash
+cd ~dwdocker/dw-docker/compose/
+docker compose logs -f
+```
+
+You can view the logs of an individual container by specifiying its shortname:
+
+```bash
+cd ~dwdocker/dw-docker/compose/
+docker compose logs drachenwald
+```
+
+To see the logs of a container that has terminated, run `docker ps -a` to find
+the container ID of the stopped container, then run
+`docker logs <container id>`. (Note that it's `docker`, not `docker compose`.)
