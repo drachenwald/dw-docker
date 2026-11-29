@@ -1,0 +1,2 @@
+# Secrets live on the server in /usr/local/etc/dw-docker/secrets/, never in this repo.
+compose/.env
