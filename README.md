@@ -147,8 +147,8 @@ The relevant certs are located on the server in
 |Shortname  |URL                                |Repo               |
 |-----------|-----------------------------------|-------------------|
 |proxy      |All                                |[drachenwald/dw-docker](https://github.com/drachenwald/dw-docker/)|
-|drachenwald|https://drachenwald.org/           |[drachwnwald/drachenwald](https://github.com/drachenwald/drachenwald/)|
-|staging    |https://staging.drachenwald.org/   |[drachwnwald/drachenwald](https://github.com/drachenwald/drachenwald/) (`staging` branch)|
+|drachenwald|https://drachenwald.org/           |[drachenwald/drachenwald](https://github.com/drachenwald/drachenwald/)|
+|staging    |https://staging.drachenwald.org/   |[drachenwald/drachenwald](https://github.com/drachenwald/drachenwald/) (**staging** branch)|
 |ceremonies |https://ceremonies.drachenwald.org/|[drachenwald/ceremonies](https://github.com/drachenwald/ceremonies)|
 |forms      |https://forms.drachenwald.org/     |[drachenwald/forms](https://github.com/drachenwald/forms)|
 |scripts    |https://scripts.drachenwald.org/   |[drachenwald/dw-scripts](https://github.com/drachenwald/dw-scripts)|
