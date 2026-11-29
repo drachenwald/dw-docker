@@ -160,6 +160,79 @@ based on the hostname in the URL:
 |ceremonies |https://ceremonies.drachenwald.org/|[drachenwald/ceremonies](https://github.com/drachenwald/ceremonies)|
 |forms      |https://forms.drachenwald.org/     |[drachenwald/forms](https://github.com/drachenwald/forms)|
 |scripts    |https://scripts.drachenwald.org/   |[drachenwald/dw-scripts](https://github.com/drachenwald/dw-scripts)|
+|(proxy)    |https://dis.drachenwald.org/data/  |served by the proxy from the `dis-data` volume|
+|slurp      |https://dis.drachenwald.org/slurp  |[drachenwald/dw-dis-scripts](https://github.com/drachenwald/dw-dis-scripts) (`slurp/` folder)|
+|dis-scripts|(cron job)                         |[drachenwald/dw-dis-scripts](https://github.com/drachenwald/dw-dis-scripts)|
+
+## DIS data services
+
+DIS serves JSON data at `https://dis.drachenwald.org/data/<name>.json` from the
+`dis-data` volume:
+
+- **slurp** writes `data/<name>.json` when a client sends
+  `POST /slurp?to=<name>` with basic auth and a base64 JSON body.
+- **dis-scripts** (cron jobs) fetches the Google Sheets listed in its
+  `google_sheets.json` into `data/` hourly at :20. Hourly at :01, `fetch_rss.py`
+  writes the This is Drachenwald posts, RSS and feed list into `data/`. These
+  are the same times as on the old server.
+- **proxy** serves `data/` from the volume, mounted read-only, and passes
+  `/slurp` to slurp. All nginx configuration is in
+  [proxy-conf/nginx.conf](proxy-conf/nginx.conf).
+
+The slurp and dis-scripts images are both built from the
+[drachenwald/dw-dis-scripts](https://github.com/drachenwald/dw-dis-scripts) repo, by
+two workflows: `slurp.yml` builds `ghcr.io/drachenwald/dw-slurp` from the `slurp/`
+folder only, and `scripts.yml` builds `ghcr.io/drachenwald/dw-dis-scripts` from the
+rest. Each image contains only its own part and is rebuilt only when that part
+changes. Make each package public after its first
+publish (see [Step 1](#step-1-generating-the-docker-image)); otherwise the server
+can't pull it. The images contain no secrets.
+
+### Secrets
+
+Secrets are kept only on the server, in `/usr/local/etc/dw-docker/secrets/`,
+and mounted read-only into the containers:
+
+|File               |Contents|
+|-------------------|--------|
+|`slurp_credentials`|htpasswd file with bcrypt hashes, one line per slurp client|
+|`google_dis.json`  |Google service account key for dis-scripts|
+
+Create the files, then make them readable by the containers (uid 10001) only:
+
+```bash
+sudo mkdir -p /usr/local/etc/dw-docker/secrets
+# ... put the files there ...
+sudo chown -R 10001:10001 /usr/local/etc/dw-docker/secrets
+sudo chmod 700 /usr/local/etc/dw-docker/secrets
+sudo chmod 400 /usr/local/etc/dw-docker/secrets/*
+```
+
+Create or update `slurp_credentials` with `htpasswd` (Debian package
+`apache2-utils`). slurp accepts only bcrypt hashes (`-B`), not Apache's default
+`$apr1$`:
+
+```bash
+sudo htpasswd -cBC 12 /usr/local/etc/dw-docker/secrets/slurp_credentials <user>  # -c creates the file
+```
+
+Rerun the `chown`/`chmod` above afterwards. `docker compose up` fails if any of
+the files is missing. slurp re-reads `slurp_credentials` on every request, so it
+needs no restart. Clients sending data to slurp must use basic auth.
+
+### Cron jobs
+
+The jobs are in the compose `jobs` profile, so `docker compose up` does not start
+them. [cron/crontab](cron/crontab) runs each one with `docker compose run --rm`,
+which pulls the latest image, runs it once and removes the container. Install or
+update the crontab as `dwdocker`:
+
+```bash
+crontab ~/dw-docker/cron/crontab
+```
+
+To run a job now: `cd ~/dw-docker/compose && docker compose run --rm dis-scripts`.
+To view job output: `sudo journalctl -t dis-scripts -t fetch-rss`.
 
 ## Viewing logs
 
