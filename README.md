@@ -155,6 +155,11 @@ The relevant certs are located on the server in
 |(proxy)    |https://dis.drachenwald.org/data/  |served by the proxy from the `dis-data` volume|
 |slurp      |https://dis.drachenwald.org/slurp  |[drachenwald/dw-dis-scripts](https://github.com/drachenwald/dw-dis-scripts) (`slurp/` folder)|
 |dis-scripts|(cron job)                         |[drachenwald/dw-dis-scripts](https://github.com/drachenwald/dw-dis-scripts)|
+|op         |https://op.drachenwald.org/        |[drachenwald/dw_op](https://github.com/drachenwald/dw_op) (**master** branch)|
+|op-admin   |https://opadmin.drachenwald.org/   |official `phpmyadmin` image, settings in [pma-conf/op.php](pma-conf/op.php)|
+|op-db      |(internal)                         |official `mariadb` image|
+|op-armorial|(cron job)                         |[drachenwald/dw_op](https://github.com/drachenwald/dw_op)|
+|op-backup  |(cron job)                         |[drachenwald/dw-op-scripts](https://github.com/drachenwald/dw-op-scripts)|
 
 ## DIS data services
 
@@ -180,39 +185,91 @@ changes. Make each package public after its first
 publish (see [Step 1](#step-1-generating-the-docker-image)); otherwise the server
 can't pull it. The images contain no secrets.
 
-### Secrets
+## Order of Precedence (OP)
 
-Secrets are kept only on the server, in `/usr/local/etc/dw-docker/secrets/`,
-and mounted read-only into the containers:
+- **op** runs the Flask app from `ghcr.io/drachenwald/dw_op:master` (built by the
+  dw_op repo's workflow from its `master` branch). Its production `config.py` is
+  the `op_config.py` secret, mounted over `/app/config.py`.
+- **op-db** is MariaDB with the `drachdb` database, in the `op-db` volume. It has no
+  published port: only the other containers can reach it.
+- **op-admin** is phpMyAdmin, used by the officers to edit records. The proxy asks for
+  a basic-auth login first, then phpMyAdmin asks for a personal MariaDB account.
+  Root login is disabled.
+- **op-armorial** (cron, hourly at :22) downloads the arms images from Google Drive
+  into the `op-arms` volume, which `op` serves under `/static/images/arms/`.
+- **op-backup** (cron, hourly at :25) dumps `drachdb` to `/var/backups/op` on the host
+  as `op_<date>.sql.gz` and deletes dumps older than 60 days. Copy them off the server
+  as well: a backup on the VPS alone doesn't survive losing the VPS.
 
-|File               |Contents|
-|-------------------|--------|
-|`slurp_credentials`|htpasswd file with bcrypt hashes, one line per slurp client|
-|`google_dis.json`  |Google service account key for dis-scripts|
-
-Create the files, then make them readable by the containers (uid 10001) only:
+Before the first `docker compose up` with the OP, create the backup folder:
 
 ```bash
-sudo mkdir -p /usr/local/etc/dw-docker/secrets
-# ... put the files there ...
+sudo install -d -o 10001 -g 10001 -m 700 /var/backups/op
+```
+
+The first start of `op-db` creates the empty database and the `op` user from the
+password files. To load a dump (`.sql`) into it:
+
+```bash
+cd ~/dw-docker/compose
+docker compose exec -T op-db sh -c \
+  'mariadb -uroot -p"$(cat /run/secrets/op_db_root_password)" drachdb' < dump.sql
+```
+
+### phpMyAdmin users
+
+Each officer needs two logins: one for the proxy's basic auth, and a personal
+MariaDB account for phpMyAdmin. Don't give officers the app's `op` account.
+
+```bash
+# 1. Basic auth (the file is set up as in secrets-example/README.md):
+sudo htpasswd -BC 12 /usr/local/etc/nginx-proxy/htpasswd/op-admin <name>
+
+# 2. MariaDB account:
+cd ~/dw-docker/compose
+docker compose exec op-db sh -c 'mariadb -uroot -p"$(cat /run/secrets/op_db_root_password)"'
+```
+```sql
+CREATE USER '<name>'@'%' IDENTIFIED BY '<long random password>';
+GRANT SELECT, INSERT, UPDATE, DELETE ON drachdb.* TO '<name>'@'%';
+```
+
+Officers can change their own MariaDB password in phpMyAdmin. To remove someone:
+`DROP USER '<name>'@'%';` and `sudo htpasswd -D /usr/local/etc/nginx-proxy/htpasswd/op-admin <name>`.
+
+## Secrets
+
+Secrets are kept only on the server, in `/usr/local/etc/dw-docker/secrets/`,
+and mounted read-only into the containers. Templates without secrets, and the
+commands to create the files, are in [secrets-example/](secrets-example/README.md).
+
+|File                 |Contents|
+|---------------------|--------|
+|`slurp_credentials`  |htpasswd file with bcrypt hashes, one line per slurp client|
+|`google_dis.json`    |Google service account key for dis-scripts|
+|`op_config.py`       |production `config.py` of the OP: users, the OP's own Google service account key, crown emails and sheets|
+|`op_db_password`     |password of the MariaDB user `op` (app and backups)|
+|`op_db_root_password`|MariaDB root password|
+
+All files are owned by the containers' user (uid 10001), mode 400:
+
+```bash
 sudo chown -R 10001:10001 /usr/local/etc/dw-docker/secrets
 sudo chmod 700 /usr/local/etc/dw-docker/secrets
 sudo chmod 400 /usr/local/etc/dw-docker/secrets/*
 ```
 
-Create or update `slurp_credentials` with `htpasswd` (Debian package
-`apache2-utils`). slurp accepts only bcrypt hashes (`-B`), not Apache's default
-`$apr1$`:
+`docker compose up` fails if any of the files is missing. slurp accepts only bcrypt
+hashes (`htpasswd -B`), not Apache's default `$apr1$`, and re-reads `slurp_credentials`
+on every request, so it needs no restart. Clients sending data to slurp must use basic
+auth.
 
-```bash
-sudo htpasswd -cBC 12 /usr/local/etc/dw-docker/secrets/slurp_credentials <user>  # -c creates the file
-```
+phpMyAdmin (`opadmin.drachenwald.org`) also has an nginx basic-auth login in front of it.
+Its password file is kept outside the secrets folder, at
+`/usr/local/etc/nginx-proxy/htpasswd/op-admin`, because nginx reads it as uid 101
+(`root:101`, mode 640). See [secrets-example](secrets-example/README.md) for how to create it.
 
-Rerun the `chown`/`chmod` above afterwards. `docker compose up` fails if any of
-the files is missing. slurp re-reads `slurp_credentials` on every request, so it
-needs no restart. Clients sending data to slurp must use basic auth.
-
-### Cron jobs
+## Cron jobs
 
 The jobs are in the compose `jobs` profile, so `docker compose up` does not start
 them. [cron/crontab](cron/crontab) runs each one with `docker compose run --rm`,
@@ -223,8 +280,8 @@ update the crontab as `dwdocker`:
 crontab ~/dw-docker/cron/crontab
 ```
 
-To run a job now: `cd ~/dw-docker/compose && docker compose run --rm dis-scripts`.
-To view job output: `sudo journalctl -t dis-scripts -t fetch-rss`.
+To run a job now, e.g.: `cd ~/dw-docker/compose && docker compose run --rm op-backup`.
+To view job output: `sudo journalctl -t dis-scripts -t fetch-rss -t op-armorial -t op-backup`.
 
 ## Viewing logs
 
