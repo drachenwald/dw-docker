@@ -1,7 +1,9 @@
 # Crontab for the dwdocker user. Install or update with:
 #   crontab ~/dw-docker/cron/crontab
 # Each job starts its container, runs once and removes it.
-# Output goes to the journal: sudo journalctl -t dis-scripts -t fetch-rss
+# Output goes to the journal, e.g.: sudo journalctl -t dis-scripts -t fetch-rss -t op-armorial -t op-backup
 
 20 * * * *  cd ~/dw-docker/compose && docker compose run --rm dis-scripts 2>&1 | logger -t dis-scripts
 1  * * * *  cd ~/dw-docker/compose && docker compose run --rm dis-scripts python fetch_rss.py 2>&1 | logger -t fetch-rss
+22 * * * *  cd ~/dw-docker/compose && docker compose run --rm op-armorial 2>&1 | logger -t op-armorial
+25 * * * *  cd ~/dw-docker/compose && docker compose run --rm op-backup 2>&1 | logger -t op-backup

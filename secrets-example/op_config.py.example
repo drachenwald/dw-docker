@@ -1,0 +1,78 @@
+# Production config.py for the Order of Precedence (dw_op).
+#
+# On the server: /usr/local/etc/dw-docker/secrets/op_config.py
+# Mounted read-only over /app/config.py in the op and op-armorial containers
+# (compose secret op_config.py). Fill in every FILL_IN value, then:
+#   sudo chown 10001:10001 /usr/local/etc/dw-docker/secrets/op_config.py
+#   sudo chmod 400 /usr/local/etc/dw-docker/secrets/op_config.py
+# Never commit the filled-in file.
+#
+# Flask loads the UPPERCASE names from this file (app.config.from_pyfile), and
+# the app and get_armorial.py also `import config`.
+
+import os
+
+BASE_DIR = os.path.dirname(os.path.realpath(__file__))
+
+# --- Database: the op-db MariaDB container (dw-docker compose) --------------
+# Host, database and user match op-db's environment in docker-compose.yml.
+# The password is the same file op-db was initialised with, mounted at
+# /run/secrets/op_db_password in the op container. Nothing to fill in here.
+# (op-armorial doesn't use the database and doesn't get the file.)
+DB_HOST = 'op-db'
+DB_DATABASE = 'drachdb'
+DB_USER = 'op'
+_DB_PWD_FILE = '/run/secrets/op_db_password'
+DB_PWD = open(_DB_PWD_FILE).read().strip() if os.path.exists(_DB_PWD_FILE) else ''
+
+# --- Arms images: the op-arms volume, filled by get_armorial.py -------------
+ARMORIAL_PATH = '/app/static/images/arms'
+
+# --- Login (kept as is for now, see dw-op-migration notes 2.6) --------------
+DISABLE_AUTH = False
+# (username, werkzeug password hash, real name, email). Copy the entries from
+# the old server's config.py. The app doesn't start without USERS.
+# A new hash: python3 -c "import werkzeug.security as s; print(s.generate_password_hash('PASSWORD'))"
+USERS = (
+    (
+        'FILL_IN_username',
+        'FILL_IN_werkzeug_password_hash',
+        'FILL_IN real name',
+        'FILL_IN_email@example.org'
+    ),
+)
+
+# No SECRET_KEY for now: the app makes a random one at each start, which is
+# enough while it runs a single gunicorn worker. Set a fixed one before running
+# more workers or when the login has to work across restarts:
+#   python3 -c "import secrets; print(secrets.token_hex(32))"
+# SECRET_KEY = 'FILL_IN'
+
+# --- Google service account of the OP (dw-order-of-precedence) --------------
+# Used for the recommendation sheets, sending mail as
+# recommendations@drachenwald.sca.org (domain-wide delegation), and Drive
+# (get_armorial.py). Copy GOOGLE_CRED from the old server's config.py, or paste
+# the fields of the service account's JSON key. Not the DIS key (google_dis.json).
+GOOGLE_CRED = {
+    "type": "service_account",
+    "project_id": "dw-order-of-precedence",
+    "private_key_id": "FILL_IN",
+    "private_key": "-----BEGIN PRIVATE KEY-----\nFILL_IN\n-----END PRIVATE KEY-----\n",
+    "client_email": "artificial-deputy-for-the-orde@dw-order-of-precedence.iam.gserviceaccount.com",
+    "client_id": "111021806773359996540",
+    "auth_uri": "https://accounts.google.com/o/oauth2/auth",
+    "token_uri": "https://oauth2.googleapis.com/token",
+    "auth_provider_x509_cert_url": "https://www.googleapis.com/oauth2/v1/certs",
+    "client_x509_cert_url": "https://www.googleapis.com/robot/v1/metadata/x509/artificial-deputy-for-the-orde%40dw-order-of-precedence.iam.gserviceaccount.com",
+    "universe_domain": "googleapis.com"
+}
+
+# --- Recommendations (/recommend) -------------------------------------------
+# Keyed by the id of the crown's row in the `groups` table (the crowns[]
+# choices on the recommendation form). Copy both from the old server's config.py.
+CROWN_EMAILS = {
+    # FILL_IN_group_id: ['FILL_IN_email@example.org'],
+}
+CROWN_SHEETS = {
+    # FILL_IN_group_id: ['FILL_IN_google_sheet_id'],
+}
