@@ -114,7 +114,7 @@ services:
     # No ports: only reachable from the other containers.
 
   op:
-    image: ghcr.io/drachenwald/dw_op:master
+    image: ghcr.io/drachenwald/dw_op:main
     pull_policy: always
     restart: always
     volumes:
@@ -143,7 +143,7 @@ services:
         condition: service_healthy
 
   op-armorial:   # job: downloads arms images from Google Drive into op-arms
-    image: ghcr.io/drachenwald/dw_op:master
+    image: ghcr.io/drachenwald/dw_op:main
     profiles: ["jobs"]
     pull_policy: always
     command: ["python", "get_armorial.py"]

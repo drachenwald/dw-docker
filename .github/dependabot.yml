@@ -1,6 +1,6 @@
 # Dependabot version updates for the third-party images pinned in
 # compose/docker-compose.yml (nginx, busybox, mariadb, phpmyadmin).
-# The drachenwald images use branch tags (:main, :master) and are rebuilt by
+# The drachenwald images use branch tags (:main, :staging) and are rebuilt by
 # their own repos, so Dependabot leaves them alone.
 version: 2
 updates:

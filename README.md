@@ -163,7 +163,7 @@ based on the hostname in the URL:
 |(proxy)    |https://dis.drachenwald.org/data/  |served by the proxy from the `dis-data` volume|
 |slurp      |https://dis.drachenwald.org/slurp  |[drachenwald/dw-dis-scripts](https://github.com/drachenwald/dw-dis-scripts) (`slurp/` folder)|
 |dis-scripts|(cron job)                         |[drachenwald/dw-dis-scripts](https://github.com/drachenwald/dw-dis-scripts)|
-|op         |https://op.drachenwald.org/        |[drachenwald/dw_op](https://github.com/drachenwald/dw_op) (**master** branch)|
+|op         |https://op.drachenwald.org/        |[drachenwald/dw_op](https://github.com/drachenwald/dw_op) (**main** branch)|
 |op-admin   |https://opadmin.drachenwald.org/   |official `phpmyadmin` image, settings in [pma-conf/op.php](pma-conf/op.php)|
 |op-db      |(internal)                         |official `mariadb` image|
 |op-armorial|(cron job)                         |[drachenwald/dw_op](https://github.com/drachenwald/dw_op)|
@@ -195,8 +195,8 @@ can't pull it. The images contain no secrets.
 
 ## Order of Precedence (OP)
 
-- **op** runs the Flask app from `ghcr.io/drachenwald/dw_op:master` (built by the
-  dw_op repo's workflow from its `master` branch). Its production `config.py` is
+- **op** runs the Flask app from `ghcr.io/drachenwald/dw_op:main` (built by the
+  dw_op repo's workflow from its `main` branch). Its production `config.py` is
   the `op_config.py` secret, mounted over `/app/config.py`.
 - **op-db** is MariaDB with the `drachdb` database, in the `op-db` volume. It has no
   published port: only the other containers can reach it.
