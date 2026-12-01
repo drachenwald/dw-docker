@@ -1,0 +1,6 @@
+# Secrets live on the server in /usr/local/etc/dw-docker/secrets/, never in this repo.
+compose/.env
+# Only the example templates and their README may be committed from secrets-example/.
+/secrets-example/*
+!/secrets-example/*.example
+!/secrets-example/README.md
