@@ -54,7 +54,7 @@ services:
   # Secrets: files in /usr/local/etc/dw-docker/secrets/ (see README).
 
   dis-data-init:   # one-shot: creates data/ in the volume, writable by uid 10001
-    image: busybox:1.37
+    image: busybox:1.38
     command: ["sh", "-c", "mkdir -p /srv/dis/data && chown -R 10001:10001 /srv/dis"]
     volumes:
       - dis-data:/srv/dis
@@ -91,7 +91,7 @@ services:
   # database and phpMyAdmin at https://opadmin.drachenwald.org/.
 
   op-db:
-    image: mariadb:11.8
+    image: mariadb:13.1
     restart: always
     # Same sql_mode as the old MySQL 5.6 server (checked 2026-11-30); MariaDB's
     # default is stricter.
