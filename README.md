@@ -104,8 +104,8 @@ substituting the values in ALL CAPS.
 
 ```nginx
     server {
-        listen       443 ssl;
-        listen  [::]:443 ssl;
+        listen       80;
+        listen  [::]:80;
         server_name  SHORTNAME.drachenwald.org;
 
         location / {
@@ -133,7 +133,7 @@ certificate that secures the connection between Cloudflare and our server.
 It's only useful for that one purpose; it's not accepted by regular browsers.
 The cert has a lifetime of 15 years.
 
-Furthermore, the proxy is also configured to only accept connections from
+Furthermore, the WAF is also configured to only accept connections from
 Cloudflare. This is enforced by means of
 [Authenticated Origin Pulls](https://developers.cloudflare.com/ssl/origin-configuration/authenticated-origin-pull/).
 If a browser tries to connect to the proxy directly, without presenting
@@ -144,8 +144,16 @@ The relevant certs are located on the server in
 
 ## Sites
 
+The **waf** container accepts the connection from Cloudflare. If the request
+passes the Web Application Firewall checks, it's passed on to **proxy.**
+
+The **proxy** container passes the request on to one of the website containers
+based on the hostname in the URL:
+
+
 |Shortname  |URL                                |Repo               |
 |-----------|-----------------------------------|-------------------|
+|waf        |All                                |[coreruleset/modsecurity-crs-docker](https://github.com/coreruleset/modsecurity-crs-docker)|
 |proxy      |All                                |[drachenwald/dw-docker](https://github.com/drachenwald/dw-docker/)|
 |drachenwald|https://drachenwald.org/           |[drachenwald/drachenwald](https://github.com/drachenwald/drachenwald/)|
 |staging    |https://staging.drachenwald.org/   |[drachenwald/drachenwald](https://github.com/drachenwald/drachenwald/) (**staging** branch)|
