@@ -7,6 +7,7 @@ services:
     restart: always
     volumes:
       - /usr/local/etc/nginx-proxy/certs:/etc/nginx/certs:ro
+      - ../waf-conf/REQUEST-900-EXCLUSION-RULES-BEFORE-CRS.conf:/etc/modsecurity.d/owasp-crs/rules/REQUEST-900-EXCLUSION-RULES-BEFORE-CRS.conf:ro
     environment:
       BACKEND: http://proxy
       SSL_CERT_FILE: /etc/nginx/certs/public/cf-origin.crt
